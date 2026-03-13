@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ballet-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: BalletRoot@2026
+      MYSQL_DATABASE: bfc
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./bfc (1).sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pBalletRoot@2026"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./ballet-api
+      dockerfile: Dockerfile
+    container_name: ballet-backend
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:5000
+      - DEFAULT_CONNECTION=Server=mysql;Port=3306;Database=bfc;User=root;Password=BalletRoot@2026
+      - JWT_SECRET=BalletSecretKey2026VeryLongAndSecure
+    ports:
+      - "5000:5000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: on-failure
+
+  frontend:
+    build:
+      context: ./ballet-frontend
+      dockerfile: Dockerfile
+    container_name: ballet-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
